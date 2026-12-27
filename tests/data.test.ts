@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyse, parseCsv, transferText, validDate } from './helpers';
 import { groupByLabels as groups } from '../src/domain/registration/grouping';
 import { initialConfig, mappingErrors } from '../src/application/imports/prepare';
+import { toggleDisciplineLabel } from '../src/application/imports/disciplines';
 import { parseCsv as parseResult } from '../src/infrastructure/csv/papa-parser';
 import { fixtureCsv as demoCsv } from './fixture';
 
@@ -45,6 +46,13 @@ describe('CSV import', () => {
   });
 });
 describe('Analysis', () => {
+  it('toggles discipline suggestions without splitting labels on unconfirmed delimiters', () => {
+    const combined = 'A, B';
+    expect(toggleDisciplineLabel(combined, 'C', '\n')).toBe('A, B\nC');
+    expect(toggleDisciplineLabel('A, B\nC', combined, '\n')).toBe('C');
+    expect(toggleDisciplineLabel(combined, 'C', '')).toBe('C');
+    expect(toggleDisciplineLabel(combined, combined, '')).toBe('');
+  });
   it('rejects impossible dates and accepts both supported formats', () => {
     expect(validDate('2000-02-30')).toBe(false);
     expect(validDate('2000-02-29')).toBe(true);

@@ -30,6 +30,7 @@ export type SessionMessage =
   | {
       readonly kind: 'status';
       readonly code:
+        | 'registration-added'
         | 'registration-changed'
         | 'downloaded'
         | 'planning-saved'

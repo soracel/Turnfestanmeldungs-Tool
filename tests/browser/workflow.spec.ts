@@ -368,3 +368,96 @@ test('resumes a downloaded planning CSV directly with its manual allocation', as
   await page.getByRole('button', { name: 'Vereinswettkampf', exact: true }).click();
   await expect(page.getByRole('combobox', { name: label, exact: true })).toHaveValue('2');
 });
+
+test('adds, reviews and edits a late registration with the confirmed discipline columns', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'fixture.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      fixtureCsv.replaceAll('Allround, Pendelstafette', 'Allround; Pendelstafette'),
+    ),
+  });
+  const roles = page.getByRole('combobox', { name: 'Verwendung', exact: true });
+  await roles.nth(0).selectOption('club');
+  await roles.nth(1).selectOption('individual');
+  await page.getByLabel('Mehrfachauswahl trennen bei').selectOption(';');
+  await page.getByRole('button', { name: /Zuordnung bestätigen/ }).click();
+  await page.getByRole('button', { name: 'Anmeldungen', exact: true }).click();
+  const search = page.getByRole('textbox', { name: 'Suche' });
+  const filter = page.getByRole('combobox', { name: 'Filter' });
+  await search.fill('Mia');
+  await filter.selectOption('excluded');
+  const add = page.getByRole('button', { name: 'Nachmeldung erfassen' });
+  await add.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Nachmeldung erfassen' });
+  const first = dialog.getByLabel('Vorname');
+  const save = dialog.getByRole('button', { name: 'Nachmeldung hinzufügen' });
+  await expect(first).toBeFocused();
+  await expect(save).toBeDisabled();
+  await page.screenshot({ path: 'test-results/late-registration-desktop.png' });
+  await first.fill('Abgebrochen');
+  await page.keyboard.press('Escape');
+  await expect(add).toBeFocused();
+  await expect(search).toHaveValue('Mia');
+  await expect(page.getByText('0 von 6')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await add.click();
+  await expect(first).toHaveValue('');
+  await first.fill('Nora');
+  await dialog.getByLabel('Nachname').fill('Fiktiv');
+  await dialog.getByLabel('Geburtstag').fill('22.06.1996');
+  await dialog.getByLabel('E-Mail').fill('nora@example.com');
+  await dialog.getByRole('combobox', { name: 'Vereinswettkampf' }).selectOption('Ja');
+  await dialog.getByRole('combobox', { name: 'Kategorie' }).selectOption('35+');
+  await dialog.getByRole('combobox', { name: 'Einzelwettkampf' }).selectOption('Nein');
+  const club = dialog.getByRole('group', { name: 'Disziplinen Vereinswettkampf · Spalte 10' });
+  await club.getByRole('button', { name: 'Pendelstafette' }).press('Space');
+  await club.getByRole('button', { name: 'Fachtest Allround' }).click();
+  await expect(club.getByRole('textbox')).toHaveValue('Pendelstafette; Fachtest Allround');
+  await expect(dialog.getByRole('textbox', { name: /Disziplinen Einzelwettkampf/ })).toHaveValue(
+    '',
+  );
+  await dialog.getByLabel('Übernachtung').selectOption('Nein');
+  await dialog.getByLabel('Kampfrichter').selectOption('Nein');
+  expect(
+    await dialog.evaluate((element) =>
+      [element, ...element.querySelectorAll('div')].every(
+        (item) => item.scrollWidth <= item.clientWidth,
+      ),
+    ),
+  ).toBe(true);
+  await page.screenshot({ path: 'test-results/late-registration-mobile.png' });
+  await save.click();
+  await expect(add).toBeFocused();
+  await expect(page.getByRole('status')).toContainText('Nachmeldung');
+  await expect(search).toHaveValue('');
+  await expect(page.getByText('7 von 7')).toBeVisible();
+  await filter.selectOption('late');
+  await expect(page.getByText('1 von 7')).toBeVisible();
+  const row = page.getByRole('row', { name: /Nora Fiktiv/ });
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await expect(row).toContainText('Nachmeldung');
+  await expect(row).toContainText('Keine Hinweise');
+  await row.getByText('Angaben & Hinweise').click();
+  await expect(row).not.toContainText('Beim Import');
+  await row.getByRole('button', { name: /bearbeiten/ }).click();
+  await page.getByLabel('2. Vorname', { exact: true }).fill('Nela');
+  await page.getByRole('button', { name: 'Änderungen speichern' }).click();
+  await expect(page.getByText('Nela Fiktiv', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Festkarten', exact: true }).click();
+  const card = page.getByRole('combobox', { name: 'Festkarte für Nela Fiktiv · #7' });
+  await expect(card.locator('option:checked')).toContainText('Typ A');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Planung speichern (CSV)' }).click();
+  const saved = await (await pending).path();
+  if (!saved) throw new Error('Missing planning download');
+  await page.getByRole('button', { name: 'Daten verwerfen' }).click();
+  await page.locator('#csv-file').setInputFiles(saved);
+  await page.getByRole('button', { name: 'Anmeldungen', exact: true }).click();
+  await filter.selectOption('late');
+  await expect(page.getByText('1 von 7')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Nela Fiktiv/ })).toContainText('Nachmeldung');
+});

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ReadySession } from '../../../application/session/model';
 import {
   filteredRegistrations,
+  isLateRegistration,
   type RegistrationFilter,
 } from '../../../application/session/selectors';
 import { useServices } from '../../app/context';
@@ -11,6 +12,7 @@ import { Badge, PageTitle } from '../../components/Primitives';
 import { RegistrationDetails } from './RegistrationDetails';
 const filters: [RegistrationFilter, string][] = [
   ['all', 'Alle Anmeldungen'],
+  ['late', 'Nachmeldungen'],
   ['issues', 'Mit Hinweisen'],
   ['club', 'Vereinswettkampf'],
   ['individual', 'Einzelwettkampf'],
@@ -23,7 +25,19 @@ export function RegistrationsView({ session }: { session: ReadySession }) {
   const registrations = filteredRegistrations(session, query, filter);
   return (
     <>
-      <PageTitle eyebrow="ANMELDUNGEN" title="Wer ist dabei?">
+      <PageTitle
+        eyebrow="ANMELDUNGEN"
+        title="Wer ist dabei?"
+        actions={
+          <RegistrationEditor
+            session={session}
+            onAdded={() => {
+              setQuery('');
+              setFilter('all');
+            }}
+          />
+        }
+      >
         Vergleiche Angaben und wähle aus, welche Datensätze in die Auswertung einfliessen.
       </PageTitle>
       <section className="panel">
@@ -35,10 +49,9 @@ export function RegistrationsView({ session }: { session: ReadySession }) {
           Bereinigte CSV exportieren ({session.registrations.length - session.excluded.size})
         </button>
         <p className="muted">
-          Exportiert alle ausgewählten Anmeldungen mit den gespeicherten Änderungen und
-          Kategoriezuordnungen, unabhängig vom Suchfilter. Ausgeschlossene Anmeldungen fehlen in der
-          Datei. Beim erneuten Import bestätigst du die Spaltenzuordnung; Wettkampfteile und
-          Übertragungsstatus werden nicht gespeichert.
+          Die CSV enthält alle ausgewählten Anmeldungen inklusive Nachmeldungen, Korrekturen und
+          Kategoriezuordnungen, unabhängig vom Suchfilter. Beim erneuten Import bestätigst du die
+          Spaltenzuordnung. Wettkampfteile und Übertragungsstatus werden nicht gespeichert.
         </p>
         <div className="toolbar">
           <label className="search-label">
@@ -103,6 +116,12 @@ export function RegistrationsView({ session }: { session: ReadySession }) {
                   </td>
                   <td>
                     <strong>{registrationName(registration)}</strong>
+                    {isLateRegistration(session, registration) && (
+                      <>
+                        {' '}
+                        <Badge tone="green">Nachmeldung</Badge>
+                      </>
+                    )}
                     <small>
                       #{registration.rowNumber} · {registration.birth || 'Geburtstag offen'}
                     </small>

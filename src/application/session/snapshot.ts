@@ -33,6 +33,7 @@ export function snapshotTable(session: ReadySession): CsvTable {
           demo: session.demo,
           table: session.table,
           originalTable: session.originalTable,
+          lateRegistrationCount: session.table.rows.length - session.originalTable.rows.length,
           config: session.config,
           excluded: rowNumbers(session.excluded),
           transferred: rowNumbers(session.transferred),
@@ -122,7 +123,10 @@ export function restoreSnapshot(
   const currentTable = table(data.table);
   const originalTable = table(data.originalTable);
   requireValue(JSON.stringify(currentTable.headers) === JSON.stringify(originalTable.headers));
-  requireValue(currentTable.rows.length === originalTable.rows.length);
+  // Earlier snapshots always had one working row per imported row.
+  const lateCount = data.lateRegistrationCount === undefined ? 0 : data.lateRegistrationCount;
+  requireValue(typeof lateCount === 'number' && Number.isInteger(lateCount) && lateCount >= 0);
+  requireValue(currentTable.rows.length === originalTable.rows.length + lateCount);
   const configuration = config(data.config, currentTable.headers.length);
   requireValue(typeof data.filename === 'string' && typeof data.demo === 'boolean');
   const registrations = analyse(currentTable, configuration, importId, today);
