@@ -44,9 +44,9 @@ export function ContestView({ session }: { session: ReadySession }) {
         </p>
       </div>
       <p className="muted small">
-        Excel enthält alle importierten Anmeldungen mit Auswahlstatus sowie Auswertungen der
-        aktuellen Auswahl. Die Kopierliste enthält alle ausgewählten Anmeldungen. Häkchen werden nur
-        für diese Sitzung gespeichert.
+        Excel enthält alle Anmeldungen mit Auswahlstatus sowie Auswertungen der aktuellen Auswahl.
+        Die Kopierliste enthält alle ausgewählten Anmeldungen. Häkchen werden nur für diese Sitzung
+        gespeichert.
       </p>
       {!!model.unplanned.length && (
         <div className="callout warning">

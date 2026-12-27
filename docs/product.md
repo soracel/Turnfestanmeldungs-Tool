@@ -18,7 +18,7 @@ The full Google Forms branching and option catalogue have not been verified. A s
 
 | Term                  | Meaning                                                                             |
 | --------------------- | ----------------------------------------------------------------------------------- |
-| Registration          | One imported response, identified within an import; not necessarily a unique person |
+| Registration          | One imported response or manual late entry with its own row in the session          |
 | Selected registration | A response included in summaries and planning                                       |
 | Possible duplicate    | Matching name or email; a review hint, never an automatic merge                     |
 | Category              | `Aktive` or `35+`, based on the answer or explicit override, not inferred from age  |
@@ -53,6 +53,26 @@ or club discipline lists in Contest preparation, clipboard output, and printing.
 without any remaining discipline are reported as unplanned. Original registration answers,
 overview registration totals, and reusable CSV exports remain unchanged.
 
+## Late registrations
+
+After confirming the import, coordinators can add a registration under **Anmeldungen**.
+The form uses the confirmed column positions, discipline roles and separator. Suggestions
+come from the current values in each discipline column. Coordinators can also type new
+disciplines. Unanswered fields stay empty. A completely blank draft cannot be added.
+
+Saving appends a selected row to the working table and leaves the original import intact.
+The application rechecks all rows for possible duplicates, reconciles plans and clears
+transfer marks. Existing exclusions, manual allocations, category mappings and festival-card
+choices survive. Cancelling discards the draft. The registration list clears its search and
+filter after saving and shows late entries first, newest first. The **Nachmeldungen** filter
+uses the original imported row count, which remains unchanged on remapping.
+
+Late registrations participate in the same reviews, planning, festival-card calculations and
+exports as imported registrations. The cleaned registration CSV keeps the selected rows in source order
+without adding a metadata column. On reimport those rows are ordinary imported registrations.
+Planning snapshots preserve the late-entry labels by recording how many rows were appended
+to the working table. Earlier snapshots without this count must have matching row counts.
+
 ## Editing and reusable CSV exports
 
 All source cells can be edited from Registrations or Data review, including empty, unknown, and unanalysed values. Save reanalyses all registrations (including duplicate hints), preserves source identities and exclusions, reconciles surviving manual allocations, and clears transfer marks. Cancel discards the draft. The original imported cells remain inspectable during the session.
@@ -86,7 +106,7 @@ The overview and Contest preparation views offer an explicit local `.xlsx` downl
 The export is a snapshot and never changes selections, allocations or transfer marks.
 It contains six worksheets in order:
 
-1. **Alle Anmeldungen**: all imported registrations, including excluded records with an explicit selection status, source row, original category, resolved category and review hints.
+1. **Alle Anmeldungen**: all registrations, including excluded records with an explicit selection status, source row, original category, resolved category and review hints.
 2. **Einzelwettkampf**: selected positive individual responses, with discipline/apparatus counts and registration details.
 3. **Vereinswettkampf Aktive** and **Vereinswettkampf 35+**: independent side-by-side discipline rosters, grouped under the current competition parts. Each discipline has first-name and surname columns, sorted by surname and first name, followed by a total and a blank yellow responsibility field. Lists start at the same row and have a shared height. Empty parts retain a placeholder. Conflicting starts are red; source rows and review hints are cell notes. Duplicate registrations remain separate. Missing-discipline and unresolved-category notices appear below the lists. No filter is applied because rows across disciplines are independent. The two header rows stay frozen. Times and Tu/Ti are not available and are not inferred.
 4. **Richter**: selected positive judge responses and a separate clarification section for open answers or a brevet with a negative answer. Qualifications are source statements, not verified eligibility.

@@ -96,16 +96,30 @@ export function overviewModel(session: ReadySession) {
     ]),
   };
 }
-export type RegistrationFilter = 'all' | 'issues' | 'club' | 'individual' | 'excluded';
+export function canAddRegistration(session: ReadySession, values: readonly string[]) {
+  return values.length === session.table.headers.length && values.some((value) => value.trim());
+}
+export function isLateRegistration(session: ReadySession, registration: Registration) {
+  return registration.rowNumber > session.originalTable.rows.length;
+}
+export type RegistrationFilter = 'all' | 'late' | 'issues' | 'club' | 'individual' | 'excluded';
 export function filteredRegistrations(
   session: ReadySession,
   query: string,
   filter: RegistrationFilter,
 ) {
-  return session.registrations.filter((registration) => {
+  // Show recent additions first without changing source order or row identities.
+  const imported = session.originalTable.rows.length;
+  const registrations = [
+    ...session.registrations.slice(imported).reverse(),
+    ...session.registrations.slice(0, imported),
+  ];
+  return registrations.filter((registration) => {
     const text = `${registration.name} ${registration.email} ${registration.category} ${registration.clubDisciplines.join(' ')}`;
     if (!text.toLowerCase().includes(query.toLowerCase())) return false;
     switch (filter) {
+      case 'late':
+        return isLateRegistration(session, registration);
       case 'issues':
         return registration.issues.length > 0;
       case 'club':

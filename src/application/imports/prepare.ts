@@ -2,6 +2,7 @@ import {
   flagPossibleDuplicates,
   normaliseRegistration,
 } from '../../domain/registration/validation';
+import { disciplineLabels } from './disciplines';
 import {
   importFields,
   sourceFields,
@@ -51,12 +52,7 @@ export function analyse(table: CsvTable, config: ImportConfig, importId: string,
       ...new Set(
         Object.entries(config.disciplines)
           .filter(([, mapped]) => mapped === role)
-          .flatMap(([column]) => {
-            const value = row[Number(column)] ?? '';
-            return (config.separator ? value.split(config.separator) : [value])
-              .map((label) => label.trim())
-              .filter(Boolean);
-          }),
+          .flatMap(([column]) => disciplineLabels(row[Number(column)] ?? '', config.separator)),
       ),
     ];
     return normaliseRegistration(

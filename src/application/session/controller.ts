@@ -9,7 +9,12 @@ import { disciplinesFor } from '../../domain/planning/categories';
 import { optimise } from '../../domain/planning/optimise';
 import { conflictsFor, conflictCount } from '../../domain/planning/conflicts';
 import { reconcilePlan } from '../planning/reconcile';
-import { exportModel, plannedDisciplines, selectedRegistrations } from './selectors';
+import {
+  canAddRegistration,
+  exportModel,
+  plannedDisciplines,
+  selectedRegistrations,
+} from './selectors';
 import type { ApplicationState, ReadySession, Session, SessionMessage } from './model';
 
 export function createSessionController(ports: ApplicationPorts) {
@@ -152,6 +157,20 @@ export function createSessionController(ports: ApplicationPorts) {
         else excluded.add(id);
         return reconcile({ ...session, excluded });
       }, 'selection-changed');
+    },
+    addRegistration(values: readonly string[]) {
+      const session = state.session;
+      if (session.stage !== 'ready' || !canAddRegistration(session, values)) {
+        status('invalid-command');
+        return false;
+      }
+      const table = { ...session.table, rows: [...session.table.rows, [...values]] };
+      const registrations = analyse(table, session.config, session.importId, ports.today());
+      setSession(reconcile({ ...session, table, registrations }), {
+        kind: 'status',
+        code: 'registration-added',
+      });
+      return true;
     },
     editRegistration(id: string, values: readonly string[]) {
       const session = state.session;
