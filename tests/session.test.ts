@@ -1,4 +1,5 @@
-import { exportModel } from '../src/application/session/selectors';
+import { exportModel, filteredRegistrations } from '../src/application/session/selectors';
+import { workbookModel } from '../src/application/session/workbook';
 import { describe, expect, it, vi } from 'vitest';
 import { createSessionController } from '../src/application/session/controller';
 import type { ReadySession } from '../src/application/session/model';
@@ -123,6 +124,112 @@ describe('Session commands', () => {
     expect(ready().excluded.size).toBe(0);
     expect(ready().overrides.size).toBe(0);
   });
+});
+
+it('includes late registrations in review, planning, cards and exports without disturbing existing choices', async () => {
+  const { controller, ready, load, downloadCsv } = setup();
+  await load();
+  const [first, second] = ready().registrations;
+  controller.selectRegistration(first.id, false);
+  controller.selectDiscipline('active', 'Fachtest Allround', false);
+  controller.moveDiscipline('active', 'Pendelstafette', 2);
+  controller.moveDiscipline('masters35', 'Fachtest Allround', 1);
+  controller.mapCategory('Aktive (Alter offen)', 'active');
+  controller.setCardChoice(second.id, 'C');
+  controller.markTransferred(second.id, true);
+  const before = ready();
+  const values = [...before.table.rows[1]];
+  values[1] = 'Nora';
+  values[9] = 'Pendelstafette, Fachtest Allround, Weitsprung';
+  controller.addRegistration(values);
+  values[1] = 'Mutated caller';
+
+  const current = ready();
+  expect(current.originalTable).toBe(before.originalTable);
+  expect(before.table.rows).toHaveLength(6);
+  expect(current.table.rows[6][1]).toBe('Nora');
+  expect(current.registrations.slice(0, 6).map((row) => row.id)).toEqual(
+    before.registrations.map((row) => row.id),
+  );
+  const added = current.registrations[6];
+  expect(added).toMatchObject({ id: `${current.importId}:7`, rowNumber: 7, first: 'Nora' });
+  for (const row of [current.registrations[1], added]) {
+    expect(row.issues).toContainEqual(expect.objectContaining({ code: 'possible-duplicate' }));
+  }
+  expect(current.excluded).toEqual(new Set([first.id]));
+  expect(current.overrides).toEqual(before.overrides);
+  expect(current.cardOverrides).toEqual(before.cardOverrides);
+  expect(current.transferred.size).toBe(0);
+  const active = current.plans.get('active')?.assignments;
+  expect(active?.get('Pendelstafette')).toBe(2);
+  expect(active?.has('Weitsprung')).toBe(true);
+  expect(active?.has('Fachtest Allround')).toBe(false);
+  expect(current.plans.get('masters35')?.assignments.get('Fachtest Allround')).toBe(1);
+  const workbook = workbookModel(current);
+  expect(workbook.all.at(-1)).toMatchObject({ registration: added, selected: true });
+  expect(workbook.festivalCards.rows.at(-1)).toMatchObject({ choice: 'A', manual: false });
+  expect(workbook.registrations.at(-1)?.clubDisciplines).toEqual(['Pendelstafette', 'Weitsprung']);
+  controller.downloadRegistrations();
+  const [table] = downloadCsv.mock.calls[0];
+  expect(table.rows).toHaveLength(6);
+  expect(table.rows.at(-1)).toEqual(expect.arrayContaining(['Nora', 'Aktive', values[9]]));
+  expect(parseCsv(formatCsv(table))).toEqual({ ok: true, table });
+});
+
+it('rejects empty or malformed additions and retains distinct editable late rows across remapping', async () => {
+  const { controller, ready, load } = setup();
+  await load();
+  const before = ready();
+  controller.addRegistration(['too short']);
+  controller.addRegistration(before.table.headers.map(() => '  '));
+  expect(ready()).toBe(before);
+  const values = before.table.headers.map(() => '');
+  values[before.config.mapping.first] = 'Alva';
+  controller.addRegistration(values);
+  controller.addRegistration(values);
+  const [first, second] = ready().registrations.slice(6);
+  expect(first.id).not.toBe(second.id);
+  expect(first.club).toBe('open');
+  expect(first.issues).toContainEqual(expect.objectContaining({ code: 'missing-name' }));
+  values[before.config.mapping.last] = 'Beispiel';
+  controller.editRegistration(first.id, values);
+  controller.remap();
+  controller.confirmMapping();
+  expect(ready().registrations[6]).toMatchObject({ id: first.id, name: 'Alva Beispiel' });
+  expect(ready().registrations[7]).toMatchObject({ id: second.id, name: 'Alva' });
+  expect(ready().originalTable).toBe(before.originalTable);
+  expect(filteredRegistrations(ready(), '', 'late').map((row) => row.id)).toEqual([
+    second.id,
+    first.id,
+  ]);
+});
+
+it('reimports selected late registrations in the original CSV format as ordinary rows', async () => {
+  const { controller, ready, load, downloadCsv } = setup();
+  await load();
+  const { table, config } = ready();
+  const values = table.headers.map(() => '');
+  values[config.mapping.first] = 'Elin';
+  values[config.mapping.last] = 'Beispiel';
+  values[config.mapping.club] = 'Ja';
+  values[config.mapping.category] = '35+';
+  values[10] = 'Weitsprung, Pendelstafette';
+  controller.addRegistration(values);
+  controller.addRegistration(values);
+  controller.selectRegistration(ready().registrations[7].id, false);
+  controller.downloadRegistrations();
+  const [exported, name] = downloadCsv.mock.calls[0];
+  expect(exported.headers).toEqual(table.headers);
+  expect(exported.rows).toEqual([...table.rows, values]);
+  const csv = formatCsv(exported);
+  await controller.importSource({ name, size: csv.length, read: async () => csv });
+  controller.configure(config);
+  controller.confirmMapping();
+  expect(ready().registrations[6]).toMatchObject({
+    name: 'Elin Beispiel',
+    clubDisciplines: ['Weitsprung', 'Pendelstafette'],
+  });
+  expect(filteredRegistrations(ready(), '', 'late')).toHaveLength(0);
 });
 
 it('revalidates edits across records, retains identity and exclusions, and reconciles manual plans', async () => {
@@ -325,7 +432,25 @@ it('saves and restores a session even when every registration is excluded', asyn
   expect(ready().excluded.size).toBe(ready().registrations.length);
 });
 
-it.each(['version', 'json', 'mapping', 'part', 'row-reference'])(
+it('accepts earlier planning snapshots without a late registration count', async () => {
+  const { controller, ready, load, downloadCsv } = setup();
+  await load();
+  const before = ready();
+  controller.downloadPlanning();
+  const [snapshot] = downloadCsv.mock.calls[0];
+  const payload = JSON.parse(snapshot.rows[0][2]);
+  delete payload.lateRegistrationCount;
+  const saved = formatCsv({
+    headers: snapshot.headers,
+    rows: [['session', '1', JSON.stringify(payload)]],
+  });
+  await controller.importSource({ name: 'saved.csv', size: saved.length, read: async () => saved });
+  expect(ready().importId).not.toBe(before.importId);
+  expect(ready().table).toEqual(before.table);
+  expect(filteredRegistrations(ready(), '', 'late')).toHaveLength(0);
+});
+
+it.each(['version', 'json', 'mapping', 'part', 'row-reference', 'late-count'])(
   'rejects invalid snapshot %s without replacing the session',
   async (fault) => {
     const { controller, ready, load, downloadCsv } = setup();
@@ -336,6 +461,7 @@ it.each(['version', 'json', 'mapping', 'part', 'row-reference'])(
     if (fault === 'mapping') payload.config.mapping.first = 999;
     if (fault === 'part') payload.plans[0][1].assignments[0][1] = 8;
     if (fault === 'row-reference') payload.excluded = [999];
+    if (fault === 'late-count') payload.lateRegistrationCount = 1;
     const saved = formatCsv({
       headers: snapshot.headers,
       rows: [

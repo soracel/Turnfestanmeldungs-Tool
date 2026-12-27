@@ -20,6 +20,7 @@ export function RegistrationDetails({
   originalTable: CsvTable;
 }) {
   const row = table.rows[registration.rowNumber - 1];
+  const original = originalTable.rows[registration.rowNumber - 1];
   return (
     <details className="raw">
       <summary>Angaben &amp; Hinweise</summary>
@@ -32,10 +33,8 @@ export function RegistrationDetails({
             </dt>
             <dd>
               {row?.[column] || 'Leer'}
-              {originalTable.rows[registration.rowNumber - 1][column] !== row?.[column] && (
-                <small>
-                  Beim Import: {originalTable.rows[registration.rowNumber - 1][column] || 'Leer'}
-                </small>
+              {original && original[column] !== row?.[column] && (
+                <small>Beim Import: {original[column] || 'Leer'}</small>
               )}
             </dd>
           </div>

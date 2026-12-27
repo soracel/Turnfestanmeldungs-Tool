@@ -27,6 +27,12 @@ export const fieldLabels: Record<ImportField, string> = {
 export function registrationName(registration: Pick<Registration, 'name' | 'rowNumber'>): string {
   return registration.name || `Datensatz ${registration.rowNumber}`;
 }
+export function disciplineHint(separator: string): string {
+  if (!separator) return 'Pro Feld wird eine Disziplin ausgewertet.';
+  if (separator === '\n') return 'Trage jede Disziplin auf einer eigenen Zeile ein.';
+  if (separator === ',') return 'Trenne mehrere Disziplinen mit einem Komma.';
+  return 'Trenne mehrere Disziplinen mit einem Semikolon.';
+}
 export function issueText(issue: RegistrationIssue): string {
   switch (issue.code) {
     case 'missing-name':
@@ -83,6 +89,8 @@ export function sessionMessage(message: SessionMessage): string {
   if (message.kind === 'parse') return parseErrorText(message.error);
   if (message.kind === 'mapping') return message.issues.map(mappingText).join(' ');
   const labels = {
+    'registration-added':
+      'Nachmeldung in die Auswertung aufgenommen. Der Übertragungsstatus wurde zurückgesetzt.',
     'registration-changed':
       'Anmeldung gespeichert. Hinweise und Planung aktualisiert; Übertragungsstatus zurückgesetzt.',
     'planning-saved':
