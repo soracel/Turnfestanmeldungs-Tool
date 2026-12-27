@@ -52,6 +52,8 @@ Keep real exports in `private-data/`. The supplied original CSV and local compet
 | Document                                                      | Purpose                                                                            |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | [Product and domain](docs/product.md)                         | Scope, terminology, verified behaviour, and unresolved event questions             |
+| [Planning glossary](CONTEXT.md)                               | Clubs, responsibilities, turnfests and planning terms                              |
+| [Online planning design](docs/online-planning.md)             | Accepted design for online and local planning, pending implementation              |
 | [Architecture](docs/architecture.md)                          | Current problems, target layers, dependency rules, state ownership, and boundaries |
 | [Code standards](docs/code-standards.md)                      | Readability, TypeScript, UI, error handling, and testing conventions               |
 | [Migration plan](docs/migration.md)                           | Incremental refactoring steps and acceptance gates                                 |
